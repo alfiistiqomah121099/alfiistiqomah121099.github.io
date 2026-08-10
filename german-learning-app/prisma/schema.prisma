@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum SessionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+enum BlockType {
+  REVIEW
+  GRAMMAR
+  SCHREIBEN
+  BREAK
+  HOREN
+  SPRECHEN
+  LESEN
+  CLOSE
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  startingLevel String
+  sessionHour   Int
+  sessionMinute Int
+  durationMin   Int      @default(120)
+  createdAt     DateTime @default(now())
+
+  roadmapWeeks RoadmapWeek[]
+  sessions     Session[]
+  vocabEntries VocabEntry[]
+  streakLogs   StreakLog[]
+}
+
+model RoadmapWeek {
+  id            String   @id @default(cuid())
+  userId        String
+  weekNumber    Int
+  grammarTopic  String
+  grammarNotes  String?
+  vocabTarget   Int      @default(30)
+  createdAt     DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@unique([userId, weekNumber])
+}
+
+model Session {
+  id              String        @id @default(cuid())
+  userId          String
+  roadmapWeekId   String
+  date            DateTime      @default(now())
+  status          SessionStatus @default(NOT_STARTED)
+  comprehension   Int?
+  summaryNotes    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmapWeek RoadmapWeek   @relation(fields: [roadmapWeekId], references: [id])
+  blocks      SessionBlock[]
+  vocabEntries VocabEntry[]
+
+  @@index([userId, date])
+}
+
+model SessionBlock {
+  id        String    @id @default(cuid())
+  sessionId String
+  type      BlockType
+  order     Int
+  completed Boolean   @default(false)
+  notes     String?
+  content   String?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, type])
+}
+
+model VocabEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String?
+  word      String
+  meaning   String
+  addedAt   DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+}
+
+model StreakLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  goalMet   Boolean  @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
